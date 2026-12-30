@@ -9,6 +9,7 @@
                 <!-- Тема буде завантажена динамічно -->
                 <ResourceDictionary Source="Styles/PlaceHolderTextBoxStyle.xaml"/>
                 <ResourceDictionary Source="Styles/ButtonStyles.xaml"/>
+                <ResourceDictionary Source="Styles/SegmentStyles.xaml"/>
                 <ResourceDictionary Source="Styles/ToolTipStyle.xaml"/>
                 <ResourceDictionary Source="Styles/ScrollBarStyle.xaml"/>
                 <ResourceDictionary Source="Styles/Icons.xaml"/>

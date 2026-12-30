@@ -7,6 +7,8 @@
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:behaviors="clr-namespace:SumInWord_C.Wpf.Behaviors"
         xmlns:cc="clr-namespace:SumInWord_C.Wpf.CustomControls"
+        xmlns:bl="clr-namespace:SumInWord_C.Wpf.BusinessLogic"
+        xmlns:conv="clr-namespace:SumInWord_C.Wpf.Converters"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:SumViewModel, IsDesignTimeCreatable=True}"
         Title="Конвертер" MinHeight="550" MinWidth="600"
@@ -22,6 +24,8 @@
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <conv:EnumToBooleanConverter x:Key="EnumToBoolean"/>
         <Style x:Key="ResultPlaceholderTextBoxStyle" 
                TargetType="{x:Type cc:PlaceHolderTextBox}"
                BasedOn="{StaticResource {x:Type cc:PlaceHolderTextBox}}">
@@ -119,7 +123,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" >
-                        <cc:PlaceHolderTextBox PlaceHolder="Сума без ПДВ"
+                        <cc:PlaceHolderTextBox PlaceHolder="{Binding Sum1Placeholder}"
                                                Margin="0,0,0,16"
                                                Text="{Binding Sum1Text, 
                                                    Mode=TwoWay,
@@ -135,6 +139,7 @@
                         </cc:PlaceHolderTextBox>
 
                         <cc:PlaceHolderTextBox PlaceHolder="Сума ПДВ 20%"
+                                               Visibility="{Binding IsVatVisible, Converter={StaticResource BoolToVisibility}}"
                                                Margin="0,0,0,16"
                                                Text="{Binding Sum2Text, 
                                                    Mode=TwoWay,
@@ -150,6 +155,7 @@
                         </cc:PlaceHolderTextBox>
 
                         <cc:PlaceHolderTextBox PlaceHolder="Загальна сума"
+                                               Visibility="{Binding IsVatVisible, Converter={StaticResource BoolToVisibility}}"
                                                Text="{Binding Sum3Text, 
                                                    Mode=TwoWay,
                                                    UpdateSourceTrigger=LostFocus,
@@ -166,12 +172,44 @@
 
                     <StackPanel Grid.Column="1"  Orientation="Vertical" Margin="32,2,16,0">
                         <Button Content="Конвертувати"
-                                Width="130" Height="36" Margin="0,0,0,16" 
+                                Width="150" Height="36" Margin="0,0,0,8" 
                                 Command="{Binding ConvertCommand}" />
                         <Button Content="Очистити"
-                                Width="130" Height="36"
+                                Width="150" Height="36" Margin="0,0,0,4"
                                 Command="{Binding ClearCommand}"  
                                 CommandParameter="{x:Static vm:ClearMode.FullClear}"/>
+
+                        <!--Валюта, мова результату та ПДВ-->
+                        <Border Style="{StaticResource SegmentBorderStyle}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Content="₴ Гривня" GroupName="Currency"
+                                             Style="{StaticResource SegmentButtonStyle}"
+                                             IsChecked="{Binding Currency, Converter={StaticResource EnumToBoolean}, ConverterParameter={x:Static bl:Currency.Uah}}"/>
+                                <RadioButton Content="€ Євро" GroupName="Currency"
+                                             Style="{StaticResource SegmentButtonStyle}"
+                                             IsChecked="{Binding Currency, Converter={StaticResource EnumToBoolean}, ConverterParameter={x:Static bl:Currency.Eur}}"/>
+                            </UniformGrid>
+                        </Border>
+                        <Border Style="{StaticResource SegmentBorderStyle}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Content="Українська" GroupName="Language"
+                                             Style="{StaticResource SegmentButtonStyle}"
+                                             IsChecked="{Binding Language, Converter={StaticResource EnumToBoolean}, ConverterParameter={x:Static bl:ResultLanguage.Ukrainian}}"/>
+                                <RadioButton Content="English" GroupName="Language"
+                                             Style="{StaticResource SegmentButtonStyle}"
+                                             IsChecked="{Binding Language, Converter={StaticResource EnumToBoolean}, ConverterParameter={x:Static bl:ResultLanguage.English}}"/>
+                            </UniformGrid>
+                        </Border>
+                        <Border Style="{StaticResource SegmentBorderStyle}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Content="З ПДВ" GroupName="VatMode"
+                                             Style="{StaticResource SegmentButtonStyle}"
+                                             IsChecked="{Binding VatMode, Converter={StaticResource EnumToBoolean}, ConverterParameter={x:Static bl:VatMode.WithVat}}"/>
+                                <RadioButton Content="Без ПДВ" GroupName="VatMode"
+                                             Style="{StaticResource SegmentButtonStyle}"
+                                             IsChecked="{Binding VatMode, Converter={StaticResource EnumToBoolean}, ConverterParameter={x:Static bl:VatMode.WithoutVat}}"/>
+                            </UniformGrid>
+                        </Border>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -192,7 +230,7 @@
                     </Grid.RowDefinitions>
 
                     <cc:PlaceHolderTextBox Grid.Row="0" 
-                                           PlaceHolder="Сума без ПДВ словами" 
+                                           PlaceHolder="{Binding ConvertedText1Placeholder}"
                                            Style="{StaticResource ResultPlaceholderTextBoxStyle}"
                                            Text="{Binding ConvertedText1}"/>
                     <Button Grid.Row="0" 
@@ -201,17 +239,21 @@
                             CommandParameter="{Binding ConvertedText1}"/>
                     <cc:PlaceHolderTextBox Grid.Row="1" Grid.Column="0"
                                            PlaceHolder="ПДВ словами"
+                                           Visibility="{Binding IsVatVisible, Converter={StaticResource BoolToVisibility}}"
                                            Style="{StaticResource ResultPlaceholderTextBoxStyle}"
                                            Text="{Binding ConvertedText2}"/>
                     <Button Grid.Row="1" 
+                            Visibility="{Binding IsVatVisible, Converter={StaticResource BoolToVisibility}}"
                             Style="{StaticResource CopyButtonStyle}"
                             Command="{Binding CopyTextCommand}"  
                             CommandParameter="{Binding ConvertedText2}"/>
                     <cc:PlaceHolderTextBox Grid.Row="2"
                                            PlaceHolder="Загальна сума словами"
+                                           Visibility="{Binding IsVatVisible, Converter={StaticResource BoolToVisibility}}"
                                            Style="{StaticResource ResultPlaceholderTextBoxStyle}"
                                            Text="{Binding ConvertedText3}"/>
                     <Button Grid.Row="2" 
+                            Visibility="{Binding IsVatVisible, Converter={StaticResource BoolToVisibility}}"
                             Style="{StaticResource CopyButtonStyle}"
                             Command="{Binding CopyTextCommand}"  
                             CommandParameter="{Binding ConvertedText3}"/>

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SumInWord_C.Wpf.BusinessLogic;
 using SumInWord_C.Wpf.Interfaces;
 using SumInWord_C.Wpf.Services;
 using System.Collections;
@@ -15,17 +16,24 @@ namespace SumInWord_C.Wpf.ViewModels
         FullClear,    // Очистити все (Виклик з кнопки UI)
         InputOnly     // Очистити лише поля введення та їх залежності (Виклик з OnSumXChanged)
     }
-    public partial class SumViewModel(IClipboardService clipboardService, INumberParserService numberParserService, IAmountToWordsService amountToWordsService) : ObservableObject, INotifyDataErrorInfo
+    public partial class SumViewModel(IClipboardService clipboardService, INumberParserService numberParserService, IAmountToWordsService amountToWordsService, IConversionSettingsService? conversionSettingsService = null) : ObservableObject, INotifyDataErrorInfo
     {
         private const decimal VatRate = 0.20m;
-        private const byte DefaultLang = 1; // Ukrainian by default (1)
-        private const string MoneyFormat = "#,###0.00 'грн.'";
 
         private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
 
         private readonly INumberParserService _numberParserService = numberParserService ?? throw new ArgumentNullException(nameof(numberParserService));
         private readonly IClipboardService _clipboardService = clipboardService ?? throw new ArgumentNullException(nameof(clipboardService));
         private readonly IAmountToWordsService _amountToWordsService = amountToWordsService ?? throw new ArgumentNullException(nameof(amountToWordsService));
+
+        private readonly IConversionSettingsService? _conversionSettingsService = conversionSettingsService;
+
+        // Валюта, мова результату та режим ПДВ
+        private ConversionOptions _options = conversionSettingsService?.Load() ?? new ConversionOptions();
+
+        // Суми, для яких зараз показано результат (null, якщо результату немає).
+        // Потрібні, щоб після перемикання оновити саме показаний результат.
+        private (decimal Net, decimal Vat, decimal Total)? _converted;
 
         // Числові поля для розрахунків
         private decimal _sum1;
@@ -57,6 +65,44 @@ namespace SumInWord_C.Wpf.ViewModels
         [ObservableProperty]
         private string convertedText3 = string.Empty;
         
+        public Currency Currency
+        {
+            get => _options.Currency;
+            set => ChangeOptions(_options with { Currency = value });
+        }
+
+        public ResultLanguage Language
+        {
+            get => _options.Language;
+            set => ChangeOptions(_options with { Language = value });
+        }
+
+        public VatMode VatMode
+        {
+            get => _options.VatMode;
+            set => ChangeOptions(_options with { VatMode = value });
+        }
+
+        public bool IsVatVisible => VatMode == VatMode.WithVat;
+        public string Sum1Placeholder => IsVatVisible ? "Сума без ПДВ" : "Сума";
+        public string ConvertedText1Placeholder => IsVatVisible ? "Сума без ПДВ словами" : "Сума словами";
+
+        private void ChangeOptions(ConversionOptions options)
+        {
+            if (options == _options) return;
+            _options = options;
+
+            OnPropertyChanged(nameof(Currency));
+            OnPropertyChanged(nameof(Language));
+            OnPropertyChanged(nameof(VatMode));
+            OnPropertyChanged(nameof(IsVatVisible));
+            OnPropertyChanged(nameof(Sum1Placeholder));
+            OnPropertyChanged(nameof(ConvertedText1Placeholder));
+
+            ShowResult();
+            _conversionSettingsService?.Save(options);
+        }
+
         private readonly Dictionary<string, List<string>> _errors = [];
         public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged;
         public bool HasErrors => _errors.Count > 0;
@@ -179,20 +225,27 @@ namespace SumInWord_C.Wpf.ViewModels
         [RelayCommand]
         private void Convert()
         {
-            if (HasErrors) return;
+            // Без ПДВ поля 2 і 3 приховані, тому їхні помилки не враховуємо
+            if (IsVatVisible ? HasErrors : _errors.ContainsKey(nameof(Sum1Text))) return;
 
-            var culture = CultureInfo.CurrentCulture;
+            _converted = (_sum1, _sum2, _sum3);
+            ShowResult();
+        }
 
-            var text1 = _amountToWordsService.ConvertAmountToWords(_sum1, DefaultLang);
-            var text2 = _amountToWordsService.ConvertAmountToWords(_sum2, DefaultLang);
-            var text3 = _amountToWordsService.ConvertAmountToWords(_sum3, DefaultLang);
+        // Показує результат для вже сконвертованих сум з поточними валютою, мовою та ПДВ
+        private void ShowResult()
+        {
+            if (_converted is not { } sums) return;
 
-            ConvertedText1 = text1;
-            ConvertedText2 = text2;
-            ConvertedText3 = text3;
+            string ToWords(decimal amount) =>
+                _amountToWordsService.ConvertAmountToWords(amount, Currency, Language);
 
-            ResultText = $"Загальна вартість робіт (послуг) складає без ПДВ {_sum1.ToString(MoneyFormat, culture)} ({text1}), " +
-                $"ПДВ {VatRate:P0} {_sum2.ToString(MoneyFormat, culture)} ({text2}), разом {_sum3.ToString(MoneyFormat, culture)} ({text3}).";
+            ConvertedText1 = ToWords(sums.Net);
+            ConvertedText2 = IsVatVisible ? ToWords(sums.Vat) : string.Empty;
+            ConvertedText3 = IsVatVisible ? ToWords(sums.Total) : string.Empty;
+
+            ResultText = ResultTextBuilder.Build(_options, VatRate, CultureInfo.CurrentCulture,
+                sums.Net, sums.Vat, sums.Total, ConvertedText1, ConvertedText2, ConvertedText3);
         }
 
         [RelayCommand]
@@ -200,7 +253,11 @@ namespace SumInWord_C.Wpf.ViewModels
         {
             Sum1Text = Sum2Text = Sum3Text = string.Empty;
             _sum1 = _sum2 = _sum3 = 0m;
-            if (mode == ClearMode.FullClear) ResultText = ConvertedText1 = ConvertedText2 = ConvertedText3 = string.Empty;
+            if (mode == ClearMode.FullClear)
+            {
+                ResultText = ConvertedText1 = ConvertedText2 = ConvertedText3 = string.Empty;
+                _converted = null;
+            }
             _errors.Clear();
             ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(string.Empty));
         }

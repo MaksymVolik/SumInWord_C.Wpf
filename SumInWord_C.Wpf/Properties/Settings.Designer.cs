@@ -94,5 +94,41 @@ namespace SumInWord_C.Wpf.Properties {
                 this["SelectedTheme"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Uah")]
+        public string SelectedCurrency {
+            get {
+                return ((string)(this["SelectedCurrency"]));
+            }
+            set {
+                this["SelectedCurrency"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Ukrainian")]
+        public string SelectedLanguage {
+            get {
+                return ((string)(this["SelectedLanguage"]));
+            }
+            set {
+                this["SelectedLanguage"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("WithVat")]
+        public string SelectedVatMode {
+            get {
+                return ((string)(this["SelectedVatMode"]));
+            }
+            set {
+                this["SelectedVatMode"] = value;
+            }
+        }
     }
 }

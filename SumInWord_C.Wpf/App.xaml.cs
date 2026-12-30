@@ -22,6 +22,7 @@ namespace SumInWord_C.Wpf
             services.AddSingleton<INumberParserService, NumberParserService>();
             services.AddSingleton<IAmountToWordsService, AmountToWordsService>();
             services.AddSingleton<IThemeService, ThemeService>(); // Додали ThemeService
+            services.AddSingleton<IConversionSettingsService, ConversionSettingsService>();
             services.AddTransient<SumViewModel>();
 
             ServiceProvider = services.BuildServiceProvider();

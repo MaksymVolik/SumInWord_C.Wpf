@@ -20,5 +20,14 @@
     <Setting Name="SelectedTheme" Type="System.String" Scope="User">
       <Value Profile="(Default)">Dark</Value>
     </Setting>
+    <Setting Name="SelectedCurrency" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Uah</Value>
+    </Setting>
+    <Setting Name="SelectedLanguage" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Ukrainian</Value>
+    </Setting>
+    <Setting Name="SelectedVatMode" Type="System.String" Scope="User">
+      <Value Profile="(Default)">WithVat</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

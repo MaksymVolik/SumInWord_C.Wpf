@@ -33,7 +33,16 @@ namespace SumInWord_C.Wpf.BusinessLogic
             {"", " копейка", " копейки", " копеек"},
             {"", " копійка", " копійки", " копійок"}
         };
+        internal static readonly string[,] _centsNames = {
+            {"", " цент", " цента", " центов"},
+            {"", " цент", " центи", " центів"}
+        };
         // --- Кінець статичних масивів ---
+
+        /// <summary>Суми від 10 трильйонів не підтримуються.</summary>
+        internal const decimal MaxAmount = 10000000000000.0M;
+
+        private const byte UkrainianLang = 1;
 
         internal static string ConvertTripletToString(int tripletValue, byte lang, int requiredUnitGender)
         {
@@ -70,6 +79,10 @@ namespace SumInWord_C.Wpf.BusinessLogic
                     {
                         unitIndex = unitsDigit; // 1 -> "одна", 2 -> "дві" для української
                     }
+                    else if (requiredUnitGender == 2 && unitsDigit == 1) // Середній рід для євро
+                    {
+                        return result + (lang == UkrainianLang ? "одне" : "одно");
+                    }
                     else // Чоловічий рід для мільйонів/мільярдів - використаємо індекси 10 та 11
                     {
                         if (unitsDigit == 1) unitIndex = 10; // -> "один"
@@ -100,7 +113,31 @@ namespace SumInWord_C.Wpf.BusinessLogic
             };
         }
 
+        // Назва валюти у потрібному відмінку; "євро" не відмінюється
+        private static string GetCurrencyName(byte lang, Currency currency, int caseIndex)
+        {
+            if (currency == Currency.Eur) return lang == UkrainianLang ? "євро" : "евро";
+            return _unitScaleNames[lang, caseIndex];
+        }
+
+        private static string GetCentName(byte lang, Currency currency, int caseIndex)
+        {
+            return currency == Currency.Eur ? _centsNames[lang, caseIndex] : _kopecksNames[lang, caseIndex];
+        }
+
+        public static string ConvertAmountToWords(decimal amountToConvert, Currency currency, ResultLanguage language)
+        {
+            return language == ResultLanguage.English
+                ? EnglishAmountConverter.Convert(amountToConvert, currency)
+                : ConvertAmountToWords(amountToConvert, UkrainianLang, currency);
+        }
+
         public static string ConvertAmountToWords(decimal amountToConvert, byte lang)
+        {
+            return ConvertAmountToWords(amountToConvert, lang, Currency.Uah);
+        }
+
+        private static string ConvertAmountToWords(decimal amountToConvert, byte lang, Currency currency)
         {
             string integerPartString;
             string kopecksString;
@@ -109,8 +146,11 @@ namespace SumInWord_C.Wpf.BusinessLogic
             string result = "";
             try
             {
+                // Округлюємо всю суму, щоб гривні й копійки рахувалися з одного числа (1,999 -> 2,00)
+                amountToConvert = Math.Round(amountToConvert, 2, MidpointRounding.AwayFromZero);
+
                 // Перевірка на максимальне значення
-                if (amountToConvert >= 10000000000000.0M) // 10 трильйонів
+                if (amountToConvert >= MaxAmount)
                 {
                     return lang == 1 ? "занадто велике число" : "слишком большое число";
                 }
@@ -119,7 +159,7 @@ namespace SumInWord_C.Wpf.BusinessLogic
 
                 if (integerPart == 0)
                 {
-                    result = lang == 1 ? "нуль гривень" : "ноль гривен";
+                    result = (lang == 1 ? "нуль " : "ноль ") + GetCurrencyName(lang, currency, 3);
                 }
                 else
                 {
@@ -137,7 +177,9 @@ namespace SumInWord_C.Wpf.BusinessLogic
                         if (tripletValue > 0)
                         {
                             // Визначаємо рід: 1 (жіночий) для гривень(i=1) та тисяч (i=2), 0 (чоловічий) для інших
+                            // та 2 (середній) для євро
                             int requiredUnitGender = (i == 1 || i == 2) ? 1 : 0;
+                            if (i == 1 && currency == Currency.Eur) requiredUnitGender = 2;
                             result += ConvertTripletToString(tripletValue, lang, requiredUnitGender) + " "; // Додаємо пробіл після тріплета
 
                             // Отримуємо індекс відмінка (1,2,або 3) для назви розряду (гривня, тисяча, мільйон...)
@@ -147,13 +189,14 @@ namespace SumInWord_C.Wpf.BusinessLogic
                             int scaleIndex = (i - 1) * 3 + unitCaseIndex;
                             if (scaleIndex < _unitScaleNames.GetLength(1))
                             {
-                                result += _unitScaleNames[lang, scaleIndex] + " "; // Додаємо пробіл після назви розряду
+                                // Додаємо пробіл після назви розряду
+                                result += (i == 1 ? GetCurrencyName(lang, currency, unitCaseIndex) : _unitScaleNames[lang, scaleIndex]) + " ";
                             }
                         }
                         // Якщо це останній тріплет (гривні) і він нульовий, але ціла частина не нульова, додаємо "гривень"
                         else if (i == 1 && integerPart > 0)
                         {
-                             result += _unitScaleNames[lang, 3] + " "; // Додаємо "гривень" або "рублей"
+                             result += GetCurrencyName(lang, currency, 3) + " "; // Додаємо "гривень" або "євро"
                         }
                     }
                     result = result.TrimEnd(); // Прибираємо зайвий пробіл в кінці
@@ -168,7 +211,7 @@ namespace SumInWord_C.Wpf.BusinessLogic
                 byte kopecksCaseIndex = GetCaseIndex(kopecksValue);
 
                 // Додаємо копійки до результату
-                result += " " + kopecksString + _kopecksNames[lang, kopecksCaseIndex];
+                result += " " + kopecksString + GetCentName(lang, currency, kopecksCaseIndex);
 
                 // Перша літера - велика
                 if (!string.IsNullOrEmpty(result))
